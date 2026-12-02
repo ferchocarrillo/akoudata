@@ -3,14 +3,18 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Illuminate\Database\Eloquent\Factories\HasFactory; // <-- Namespace correcto
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Spatie\Permission\Traits\HasRoles; // <-- Trait de Spatie
+use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable, HasRoles; // <-- Los tres traits activos
+    use HasApiTokens, HasFactory, Notifiable, HasRoles;
 
     /**
      * The attributes that are mass assignable.
@@ -20,7 +24,14 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'document_id',
+        'phone',
+        'department',
+        'city',
+        'expires_at',
+        'is_active',
         'password',
+        'email_verified_at',
     ];
 
     /**
@@ -34,7 +45,7 @@ class User extends Authenticatable
     ];
 
     /**
-     * Get the attributes that should be casting.
+     * Get the attributes that should be cast.
      *
      * @return array<string, string>
      */
@@ -42,7 +53,85 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'password' => 'hashed', // <-- Cambiado de 'hash' a 'hashed'
+            'password'          => 'hashed',
+            'expires_at'        => 'date',
+            'is_active'         => 'boolean',
         ];
+    }
+
+    /**
+     * Scope para obtener solo usuarios activos y vigentes.
+     */
+    public function scopeActiveAndValid(Builder $query): Builder
+    {
+        return $query->where('is_active', true)
+            ->where(function ($q) {
+                $q->whereNull('expires_at')
+                    ->orWhere('expires_at', '>=', now()->toDateString());
+            });
+    }
+
+    /**
+     * Determina si el contrato o pase operativo del usuario ha caducado.
+     */
+    public function isExpired(): bool
+    {
+        return $this->expires_at !== null && $this->expires_at->isPast();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RELACIONES ELOQUENT
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Encuestas asignadas al usuario como Coordinador.
+     */
+    public function coordinatedSurveys(): BelongsToMany
+    {
+        return $this->belongsToMany(Survey::class, 'survey_coordinator')
+            ->withTimestamps();
+    }
+
+    /**
+     * Planillas generadas y supervisadas por este usuario (Coordinador).
+     */
+    public function managedSheets(): HasMany
+    {
+        return $this->hasMany(SurveySheet::class, 'coordinator_id');
+    }
+
+    /**
+     * Planillas asignadas a este usuario para levantar en terreno (Encuestador).
+     */
+    public function assignedSheets(): HasMany
+    {
+        return $this->hasMany(SurveySheet::class, 'surveyor_id');
+    }
+
+    /**
+     * Respuestas directas levantadas por este usuario en campo.
+     */
+    public function surveyResponses(): HasMany
+    {
+        return $this->hasMany(SurveyResponse::class, 'surveyor_id');
+    }
+
+    /**
+     * Tropas lideradas por este usuario (si es Coordinador).
+     */
+    public function ledTroops(): HasMany
+    {
+        return $this->hasMany(Troop::class, 'coordinator_id');
+    }
+
+    /**
+     * Tropas a las que pertenece este usuario (si es Encuestador).
+     */
+    public function troops(): BelongsToMany
+    {
+        return $this->belongsToMany(Troop::class, 'troop_surveyor', 'surveyor_id', 'troop_id')
+            ->withTimestamps();
     }
 }

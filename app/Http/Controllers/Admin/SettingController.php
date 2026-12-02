@@ -13,7 +13,7 @@ class SettingController extends Controller
     public function index()
     {
         $settings = Setting::first() ?? Setting::create([
-            'site_name' => 'SaaS Boilerplate',
+            'site_name' => 'Akou Data',
             'colors' => ['primary' => '#D99A24', 'secondary' => '#172A3D'],
             'modules_status' => ['pqr' => true, 'legal' => true],
         ]);

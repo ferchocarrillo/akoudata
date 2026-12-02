@@ -42,7 +42,7 @@ class HandleInertiaRequests extends Middleware
             ],
             // Inyectamos la configuración global del sistema de forma automática
             'settings' => \App\Models\Setting::first() ?? [
-                'site_name' => 'SaaS Boilerplate',
+                'site_name' => 'Akou Data',
                 'colors' => ['primary' => '#D99A24', 'secondary' => '#172A3D'],
                 'modules_status' => ['pqr' => true, 'legal' => true],
             ],
